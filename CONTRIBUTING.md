@@ -17,7 +17,7 @@ simplicidade e confiabilidade valem mais do que recursos novos.
 Você precisa de Python 3 e Node.js 20 ou mais novo (Node só para os testes).
 
 ```bash
-git clone https://github.com/SEU-USUARIO/escala-voluntarios.git
+git clone https://github.com/SEU-USUARIO/escala-voluntarios.git   # seu fork
 cd escala-voluntarios
 python3 build.py --config tests/config.teste.js
 node tests/t.js

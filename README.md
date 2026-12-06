@@ -1,5 +1,8 @@
 # Escala de Voluntários
 
+[![Testes](https://github.com/DuduEvangelistaAgro/escala-voluntarios/actions/workflows/testes.yml/badge.svg)](https://github.com/DuduEvangelistaAgro/escala-voluntarios/actions/workflows/testes.yml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+
 Sistema gratuito e de código aberto para montar a **escala mensal de voluntários**
 de igrejas, ministérios e ONGs. Funciona no celular, pode ser instalado como app
 e roda no plano gratuito do Firebase, sem servidor próprio.
@@ -85,7 +88,7 @@ mas precisa seguir os passos com calma.
 ### 2. Configure e monte o site
 
 ```bash
-git clone https://github.com/SEU-USUARIO/escala-voluntarios.git
+git clone https://github.com/DuduEvangelistaAgro/escala-voluntarios.git
 cd escala-voluntarios
 cp config.example.js config.js
 ```
