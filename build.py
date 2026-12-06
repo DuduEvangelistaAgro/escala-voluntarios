@@ -27,6 +27,8 @@ cfg_path = pathlib.Path(args.config)
 if not cfg_path.exists():
     sys.exit('Nao achei %s.\nCopie config.example.js para config.js e preencha com os dados do seu Firebase.' % cfg_path)
 cfg = cfg_path.read_text(encoding='utf-8')
+if re.search(r"""\bapiKey\s*:\s*(["'])COLE_AQUI\1""", cfg):
+    print(f'Aviso: preencha a apiKey do Firebase em {cfg_path} antes de publicar o site.', file=sys.stderr)
 
 
 def campo_org(nome):
