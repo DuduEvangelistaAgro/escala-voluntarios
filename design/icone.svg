@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="prata" gradientUnits="userSpaceOnUse" x1="0" y1="56" x2="0" y2="456">
+      <stop offset="0" stop-color="#F4F4F5"/><stop offset=".5" stop-color="#C0C0C0"/><stop offset="1" stop-color="#8E8E96"/>
+    </linearGradient>
+    <radialGradient id="fundo" cx=".5" cy=".3" r=".8">
+      <stop offset="0" stop-color="#4a4a52"/><stop offset="1" stop-color="#232327"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="#232327"/>
+  <circle cx="256" cy="256" r="200" fill="url(#fundo)" stroke="url(#prata)" stroke-width="14"/>
+  <!-- calendário -->
+  <rect x="146" y="164" width="220" height="196" rx="26" fill="none" stroke="url(#prata)" stroke-width="18"/>
+  <line x1="146" y1="222" x2="366" y2="222" stroke="url(#prata)" stroke-width="18"/>
+  <line x1="200" y1="138" x2="200" y2="188" stroke="url(#prata)" stroke-width="20" stroke-linecap="round"/>
+  <line x1="312" y1="138" x2="312" y2="188" stroke="url(#prata)" stroke-width="20" stroke-linecap="round"/>
+  <!-- visto -->
+  <path d="M204 290 l38 38 l72 -80" fill="none" stroke="url(#prata)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

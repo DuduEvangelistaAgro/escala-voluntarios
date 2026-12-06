@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------
+    // Quem é quem
+    // ------------------------------------------------------------------
+    // Todo visitante recebe um login anônimo automático. Isso sozinho NÃO dá
+    // acesso a nada: para ler ou gravar dados é preciso ser adm, ou ser um
+    // voluntário que acertou nome + 4 dígitos (e então tem uma sessão).
+
+    function logado() {
+      return request.auth != null;
+    }
+    // Adm de verdade: existe um documento em /admins com o id dele.
+    function adm() {
+      return logado() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    // Tem e-mail (ou seja, não é login anônimo).
+    function temEmail() {
+      return logado() && request.auth.token.email != null;
+    }
+    function sessao() {
+      return get(/databases/$(database)/documents/sessions/$(request.auth.uid)).data;
+    }
+    // Voluntário com sessão válida: a "ficha" usada no login ainda aponta para ele.
+    // Se o adm mudar o nome ou os dígitos, a sessão antiga deixa de valer.
+    function voluntario() {
+      return logado()
+        && exists(/databases/$(database)/documents/sessions/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/volKeys/$(sessao().key))
+        && sessao().vol in get(/databases/$(database)/documents/volKeys/$(sessao().key)).data.vols;
+    }
+    function membro() {
+      return adm() || voluntario();
+    }
+
+    // ------------------------------------------------------------------
+    // Login do voluntário
+    // ------------------------------------------------------------------
+    // volKeys/{hash}: hash SHA-256 de "projeto|nome|dígitos" -> ids dos voluntários.
+    // Dá para conferir uma ficha (get), mas NÃO dá para listar a coleção.
+    match /volKeys/{hash} {
+      allow get: if logado();
+      allow list: if false;
+      allow write: if adm();
+    }
+    // Os 4 dígitos em si: só o adm lê.
+    match /volPrivate/{id} {
+      allow read, write: if adm();
+    }
+    // Sessão: o próprio aparelho cria, e só se a ficha existir e apontar para aquele voluntário.
+    match /sessions/{uid} {
+      allow get, delete: if logado() && request.auth.uid == uid;
+      allow create, update: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['vol', 'key', 'at'])
+        && request.resource.data.key is string
+        && exists(/databases/$(database)/documents/volKeys/$(request.resource.data.key))
+        && request.resource.data.vol in get(/databases/$(database)/documents/volKeys/$(request.resource.data.key)).data.vols;
+    }
+
+    // ------------------------------------------------------------------
+    // Cadastro: membros leem, só adm altera
+    // ------------------------------------------------------------------
+    match /volunteers/{id} {
+      allow read: if membro();
+      allow write: if adm();
+    }
+    match /roles/{id} {
+      allow read: if membro();
+      allow write: if adm();
+    }
+    match /events/{id} {
+      allow read: if membro();
+      allow write: if adm();
+    }
+
+    // ------------------------------------------------------------------
+    // Disponibilidade: cada voluntário só mexe na PRÓPRIA resposta
+    // ------------------------------------------------------------------
+    match /avail/{mes} {
+      allow read: if membro();
+      allow create: if adm() || (voluntario()
+        && request.resource.data.keys().hasOnly(['byVol'])
+        && request.resource.data.byVol.keys().hasOnly([sessao().vol]));
+      allow update: if adm() || (voluntario()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['byVol'])
+        && request.resource.data.byVol.diff(resource.data.byVol).affectedKeys().hasOnly([sessao().vol]));
+      allow delete: if adm();
+    }
+
+    // ------------------------------------------------------------------
+    // Mês e escala
+    // ------------------------------------------------------------------
+    // O voluntário só pode mexer nas vagas e nos líderes de uma escala JÁ
+    // PUBLICADA (é o pedido de troca). Abrir/fechar mês, gerar e publicar: só adm.
+    match /months/{mes} {
+      allow read: if membro();
+      allow create, delete: if adm();
+      allow update: if adm() || (voluntario()
+        && resource.data.schedule.published == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule'])
+        && request.resource.data.schedule.diff(resource.data.schedule).affectedKeys().hasOnly(['slots', 'leaders']));
+    }
+
+    // ------------------------------------------------------------------
+    // Histórico: membros registram, só adm lê e apaga
+    // ------------------------------------------------------------------
+    match /log/{id} {
+      allow read: if adm();
+      allow create: if membro();
+      allow update, delete: if adm();
+    }
+
+    // ------------------------------------------------------------------
+    // Administradores
+    // ------------------------------------------------------------------
+    // Convites de adm: criados por um adm; o convidado precisa poder conferir o próprio.
+    match /invites/{email} {
+      allow read: if temEmail() && (request.auth.token.email.lower() == email || adm());
+      allow write: if adm();
+    }
+    // Conta de adm: só nasce se existir um convite com aquele e-mail.
+    match /admins/{uid} {
+      allow read: if logado() && (request.auth.uid == uid || adm());
+      allow create: if temEmail()
+                    && request.auth.uid == uid
+                    && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()));
+      allow update: if adm();
+      allow delete: if adm();
+    }
+  }
+}

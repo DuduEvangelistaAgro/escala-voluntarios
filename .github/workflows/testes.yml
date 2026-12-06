@@ -1,0 +1,52 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Monta o site com a configuração de teste
+        run: python3 build.py --config tests/config.teste.js
+
+      - name: Lógica da escala
+        run: node tests/t.js
+
+      - name: Instala o Playwright
+        run: |
+          pip install playwright
+          python3 -m playwright install --with-deps chromium
+
+      - name: Testes de navegador
+        working-directory: tests
+        run: |
+          python3 prod.py
+          python3 regress.py
+          python3 indisp.py
+          python3 migracao.py
+          python3 pwa.py
+
+      - name: Regras de segurança (emulador do Firestore)
+        run: |
+          npm ci
+          npm run test:regras

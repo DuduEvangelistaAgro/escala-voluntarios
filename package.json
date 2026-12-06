@@ -1,0 +1,15 @@
+{
+  "name": "escala-voluntarios",
+  "private": true,
+  "description": "Testes da Escala de Voluntários. O app em si não precisa de Node.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node tests/t.js",
+    "test:regras": "firebase emulators:exec --only firestore --project demo-escala \"node --test tests/regras.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.38.1"
+  }
+}

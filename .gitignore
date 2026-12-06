@@ -1,0 +1,26 @@
+# Configuração da SUA instalação (chaves do Firebase e nome da organização).
+# Use config.example.js como modelo.
+config.js
+
+# Gerados pelo build.py a partir de src/ e do config.js
+public/index.html
+public/manifest.webmanifest
+
+# Zip para subir no Cloudflare Pages
+site.zip
+
+# Dependências e restos de ferramentas
+node_modules/
+__pycache__/
+*.pyc
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+
+# Prints gerados pelos testes
+tests/prints/
+
+# Sistema
+.DS_Store
+Thumbs.db
