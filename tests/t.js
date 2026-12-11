@@ -115,5 +115,44 @@ let okPick=true;for(let t=0;t<50;t++){const pl=C.pickLeader(d,'2026-12',occ[7].k
 k(okPick,'pickLeader evita repetir o anterior quando há alternativa');
 console.log('lideranca ok');
 }
+// gravação do adm x troca simultânea: só a vaga mexida muda; o resto fica o do servidor
+{
+  const base={published:false,generatedAt:1,slots:{'e@1':{r1:['ana','bia'],r2:['caio']}},leaders:{'e@1':'ana'}};
+  const servidor=JSON.parse(JSON.stringify(base));
+  servidor.slots['e@1'].r1=['ana','eli'];
+  servidor.slots['e@1'].r2=['gil'];
+  servidor.published=true;
+  const local=JSON.parse(JSON.stringify(base));
+  local.slots['e@1'].r1=['dio','bia'];
+  const k=(c,m)=>{if(!c){fails++;console.log('FAIL mesclar',m)}};
+  const m=C.mesclarEscala(base,local,servidor);
+  k(m&&m.slots['e@1'].r1[0]==='dio','vaga alterada pelo adm entra');
+  k(m&&m.slots['e@1'].r1[1]==='eli','troca simultânea em outro índice da mesma função permanece');
+  k(m&&m.slots['e@1'].r2[0]==='gil','troca em outra função permanece');
+  k(m&&m.leaders['e@1']==='ana','líder intocado permanece');
+  k(m&&m.published===true,'salvar uma vaga não despublica');
+  const mesma=JSON.parse(JSON.stringify(base));
+  mesma.slots['e@1'].r2=['eva'];
+  k(C.mesclarEscala(base,mesma,servidor).slots['e@1'].r2[0]==='eva','a vaga que o adm alterou prevalece');
+  const semDia=JSON.parse(JSON.stringify(base));
+  delete semDia.slots['e@1'];delete semDia.leaders['e@1'];
+  const m3=C.mesclarEscala(base,semDia,servidor);
+  k(!m3.slots['e@1']&&!m3.leaders['e@1'],'dia removido pelo adm sai');
+  const gerada=JSON.parse(JSON.stringify(local));
+  const m4=C.mesclarEscala(null,gerada,servidor);
+  k(m4.slots['e@1'].r1[0]==='dio'&&m4.slots['e@1'].r1[1]==='bia'&&m4.slots['e@1'].r2[0]==='caio','gerar substitui a escala inteira');
+  const lid=JSON.parse(JSON.stringify(base));
+  lid.leaders['e@1']='bia';
+  const m7=C.mesclarEscala(base,lid,servidor);
+  k(m7.leaders['e@1']==='bia'&&m7.slots['e@1'].r2[0]==='gil','troca de líder não apaga a troca de vaga');
+  const srv2=JSON.parse(JSON.stringify(servidor));
+  srv2.slots['e@2']={r1:['lia']};srv2.leaders['e@2']='lia';
+  k(C.mesclarEscala(base,local,srv2).slots['e@2'].r1[0]==='lia','dia que só existe no servidor permanece');
+  const maisVagas=JSON.parse(JSON.stringify(base));
+  maisVagas.slots['e@1'].r1=['ana','bia',null];
+  const m8=C.mesclarEscala(base,maisVagas,servidor);
+  k(m8.slots['e@1'].r1.length===3&&m8.slots['e@1'].r1[1]==='eli'&&m8.slots['e@1'].r1[2]===null,'aumentar vagas mantém troca simultânea');
+  console.log('mesclar escala ok');
+}
 console.log(fails?fails+' FALHAS':'TODOS OS TESTES PASSARAM');
 process.exitCode=fails?1:0;

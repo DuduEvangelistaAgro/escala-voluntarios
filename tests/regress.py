@@ -56,6 +56,36 @@ with sync_playwright() as p:
     print('card do adm:', mm.group(0) if mm else '(não achei)')
     ok(bool(mm) and mm.group(1)=='2','adm deveria dizer "2 de 5", veio: %s'%(mm.group(0) if mm else '?'))
     foto(pg, '60-regressao.png', full_page=True)
+
+    # Regressão #7: edição do adm em uma vaga não pode apagar uma troca simultânea no banco
+    pg.evaluate("""async () => {
+      const m = await import('%s');
+      const d = m.__store.docs['months/2026-12'];
+      await m.setDoc(m.doc(null, 'months', '2026-12'), {
+        openedAt: d.openedAt, closesAt: d.closesAt,
+        schedule: { generatedAt: 1, published: true,
+          slots: { 'e1@2026-12-06': { r1: ['v0', 'v1'] } },
+          leaders: { 'e1@2026-12-06': 'v0' } }
+      }, { merge: false });
+    }""" % NUC)
+    pg.wait_for_timeout(400)
+    pg.click('[data-t=escala]'); pg.wait_for_timeout(300)
+    while 'Dezembro 2026' not in pg.inner_text('.mes'):
+        pg.click('[data-a=mes][data-n="1"]'); pg.wait_for_timeout(150)
+    pg.evaluate("""async () => {
+      const m = await import('%s');
+      m.__store.docs['months/2026-12'].schedule.slots['e1@2026-12-06'].r1[1] = 'v2';
+    }""" % NUC)
+    pg.click('[data-a=editarVaga][data-k="e1@2026-12-06"][data-r="r1"][data-i="0"]')
+    pg.wait_for_timeout(300)
+    pg.click('[data-a=porNaVaga][data-v="v3"]')
+    pg.wait_for_timeout(600)
+    vagas = pg.evaluate("""async () => {
+      const m = await import('%s');
+      return m.__store.docs['months/2026-12'].schedule.slots['e1@2026-12-06'].r1;
+    }""" % NUC)
+    print('vagas apos adm + troca simultanea:', vagas)
+    ok(vagas == ['v3', 'v2'], 'troca simultanea perdida: esperado [v3, v2], veio %r' % (vagas,))
     b.close()
 
 print(('%d FALHAS'%len(falhas)) if falhas else 'REGRESSAO OK')
