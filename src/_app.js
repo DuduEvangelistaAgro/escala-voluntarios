@@ -8,6 +8,7 @@
 const VERSOES_SDK = ['13.1.0','12.17.1','12.7.0','11.10.0','10.14.1'];
 
 var C = Core, FB = null, fs = null, auth = null;
+var baseEscalas = {}; // mês -> escala vista por último, antes do ajuste do adm
 var db = C.empty();
 db.privado = {}; // id do voluntário -> 4 dígitos (só o adm carrega)
 var ASSINATURA = ORGANIZACAO.ministerio+' · '+ORGANIZACAO.nome;
@@ -73,12 +74,34 @@ function log(tipo,texto){
   return setDoc('log',id,{ts:FB.serverTimestamp(),tsLocal:Date.now(),type:tipo,text:texto},false)
     .catch(function(e){console.error('log',e)});
 }
-/* Grava a escala de um ou mais meses (depois de gerar, trocar vaga, mexer em líder…) */
-function gravarMeses(chaves){
+/* Grava a escala de um ou mais meses. A geração substitui o mês inteiro.
+   Os outros ajustes entram em transação e só mudam o que a tela alterou
+   desde a última escala vista, para não apagar uma troca feita no meio. */
+function gravarMeses(chaves, substituir){
   var ops=[];
   (chaves||[]).forEach(function(k){
     var m=db.months[k];if(!m)return;
-    ops.push(setDoc('months',k,{openedAt:m.openedAt||null,closesAt:m.closesAt||null,schedule:m.schedule||null},false));
+    var local=m.schedule?JSON.parse(JSON.stringify(m.schedule)):null;
+    var base=null;
+    if(!substituir&&Object.prototype.hasOwnProperty.call(baseEscalas,k)&&baseEscalas[k]){
+      base=JSON.parse(JSON.stringify(baseEscalas[k]));
+    }
+    ops.push(FB.runTransaction(fs,function(tx){
+      return tx.get(docRef('months',k)).then(function(snap){
+        var atual=snap.exists()?(snap.data()||{}):{};
+        var schedule=C.mesclarEscala(base,local,atual.schedule||null);
+        // openedAt/closesAt não são o ajuste da escala: ficam os do servidor.
+        tx.set(docRef('months',k),{
+          openedAt:snap.exists()?(atual.openedAt==null?null:atual.openedAt):(m.openedAt||null),
+          closesAt:snap.exists()?(atual.closesAt==null?null:atual.closesAt):(m.closesAt||null),
+          schedule:schedule
+        });
+        return schedule;
+      });
+    }).then(function(schedule){
+      baseEscalas[k]=schedule?JSON.parse(JSON.stringify(schedule)):null;
+      if(db.months[k]&&schedule)db.months[k].schedule=JSON.parse(JSON.stringify(schedule));
+    }));
   });
   return Promise.all(ops);
 }
@@ -159,7 +182,14 @@ function aplicarColecao(nome,snap){
   if(nome==='admins')db.admins=itens;
   if(nome==='invites')db.invites=itens;
   if(nome==='volPrivate'){db.privado={};itens.forEach(function(o){db.privado[o.id]=o.phone4})}
-  if(nome==='months'){db.months={};itens.forEach(function(o){db.months[o.id]={openedAt:o.openedAt,closesAt:o.closesAt,schedule:o.schedule||undefined}})}
+  if(nome==='months'){
+    db.months={};baseEscalas={};
+    itens.forEach(function(o){
+      var sch=o.schedule||undefined;
+      db.months[o.id]={openedAt:o.openedAt,closesAt:o.closesAt,schedule:sch};
+      baseEscalas[o.id]=sch?JSON.parse(JSON.stringify(sch)):null;
+    });
+  }
   if(nome==='avail'){db.avail={};itens.forEach(function(o){db.avail[o.id]=o.byVol||{}})}
   if(nome==='log')db.log=itens.map(function(o){return {id:o.id,ts:o.tsLocal||Date.now(),type:o.type,text:o.text}});
 }
@@ -667,7 +697,7 @@ var A={
     db.months[m].schedule=C.generate(db,m);
     var al=C.alerts(db,m);
     modal('');
-    gravar(gravarMeses([m]).then(function(){
+    gravar(gravarMeses([m],true).then(function(){
       toast('Escala gerada. Revise e publique.');
       return log('adm','Escala de '+C.monthLabel(m)+' gerada'+(al.length?' com '+al.length+' alerta(s)':''));
     })).catch(function(){});

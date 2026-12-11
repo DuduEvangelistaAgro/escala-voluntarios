@@ -398,6 +398,63 @@ var Core = (function(){
     var fim=new Date(ini.getFullYear(),ini.getMonth(),ini.getDate()+7);
     return {ini:ini.getTime(),fim:fim.getTime()};
   }
+  function igual(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+  function copia(o){return o==null?o:JSON.parse(JSON.stringify(o))}
+  // Junta a escala da tela com a que está no banco. O que o adm não mexeu
+  // fica com o valor do servidor, para uma troca feita no meio não sumir.
+  // Sem `base` (gerar a escala) a cópia local substitui o mês inteiro.
+  function mesclarLista(base,local,servidor){
+    if(!Array.isArray(local)||!Array.isArray(base)||!Array.isArray(servidor))return copia(local);
+    var out=[];
+    for(var i=0;i<local.length;i++){
+      if(i<base.length&&i<servidor.length&&igual(local[i],base[i]))out.push(copia(servidor[i]));
+      else out.push(copia(local[i]));
+    }
+    return out;
+  }
+  function mesclarMapa(base,local,servidor){
+    var out=copia(servidor)||{},chaves={};
+    Object.keys(base||{}).forEach(function(k){chaves[k]=1});
+    Object.keys(local||{}).forEach(function(k){chaves[k]=1});
+    Object.keys(chaves).forEach(function(k){
+      if(!local||!(k in local)){delete out[k];return}
+      if(!base||!(k in base)||!igual(local[k],base[k]))out[k]=copia(local[k]);
+    });
+    return out;
+  }
+  function mesclarVagas(base,local,servidor){
+    var out=copia(servidor)||{},dias={};
+    Object.keys(base||{}).forEach(function(k){dias[k]=1});
+    Object.keys(local||{}).forEach(function(k){dias[k]=1});
+    Object.keys(dias).forEach(function(dia){
+      if(!local||!(dia in local)){delete out[dia];return}
+      if(!base||!(dia in base)){out[dia]=copia(local[dia]);return}
+      var bDia=base[dia]||{},lDia=local[dia]||{},sDia=(servidor||{})[dia]||{};
+      var dOut=copia(sDia),papeis={};
+      Object.keys(bDia).forEach(function(r){papeis[r]=1});
+      Object.keys(lDia).forEach(function(r){papeis[r]=1});
+      Object.keys(papeis).forEach(function(r){
+        if(!(r in lDia)){delete dOut[r];return}
+        if(!(r in bDia)){dOut[r]=copia(lDia[r]);return}
+        if(!igual(lDia[r],bDia[r]))dOut[r]=mesclarLista(bDia[r],lDia[r],sDia[r]);
+      });
+      out[dia]=dOut;
+    });
+    return out;
+  }
+  function mesclarEscala(base,local,servidor){
+    if(!local)return null;
+    if(!servidor||!base)return copia(local);
+    var out=copia(servidor);
+    Object.keys(local).forEach(function(k){
+      if(k==='slots')out.slots=mesclarVagas(base.slots,local.slots,servidor.slots);
+      else if(k==='leaders')out.leaders=mesclarMapa(base.leaders,local.leaders,servidor.leaders);
+      else if(!igual(local[k],base[k]))out[k]=copia(local[k]);
+    });
+    if(base.slots&&!local.slots)delete out.slots;
+    if(base.leaders&&!local.leaders)delete out.leaders;
+    return out;
+  }
   function weekOccs(db,now){
     var w=weekRange(now),ks={},out=[];
     ks[monthKey(new Date(w.ini))]=1;ks[monthKey(new Date(w.fim-1))]=1;
@@ -433,7 +490,7 @@ var Core = (function(){
     isAvail:isAvail,isMidia:isMidia,countIn:countIn,generate:generate,syncSchedule:syncSchedule,alerts:alerts,alertText:alertText,
     candidates:candidates,pickSubstitute:pickSubstitute,canSwap:canSwap,requestSwap:requestSwap,
     loginTokens:loginTokens,loginIndex:loginIndex,loginToken:loginToken,
-    pickLeader:pickLeader,validateLeaders:validateLeaders,
+    pickLeader:pickLeader,validateLeaders:validateLeaders,mesclarEscala:mesclarEscala,
     weekRange:weekRange,weekOccs:weekOccs,zapText:zapText};
 })();
 if(typeof module!=='undefined')module.exports=Core;
